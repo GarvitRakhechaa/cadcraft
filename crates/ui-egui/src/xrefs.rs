@@ -9,9 +9,8 @@ use serde_json::{Value, json};
 use crate::docking::Panel;
 use crate::{CadApp, Pick};
 
-/// XREF typed or chosen from a menu opens this palette; XATTACH there asks for the file first
-/// (with the host's file picker, where there is one). JSON calls (with parameters) run the
-/// engine's commands as they are.
+/// XREF opens the palette; XATTACH uses the host picker where available. IMAGEATTACH
+/// normally asks for a path at the command line, except on hosts with no file system.
 pub fn route(app: &mut CadApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
     if !params.is_null() {
         return None;
@@ -31,6 +30,18 @@ pub fn route(app: &mut CadApp, id: &str, params: &Value) -> Option<Result<Value,
                 app.session.input(cadcraft_engine::Input::Text(path)).map_err(|e| e.to_string())?;
                 Ok(Value::Null)
             })
+        }
+        "imageattach" if app.services.no_file_system => {
+            // Short lines: the command history shows each on one row, however narrow.
+            for line in [
+                "IMAGEATTACH: no file system here to read an image from.",
+                "Attach the image in the desktop app,",
+                "or with IMAGEATTACH's JSON form and the file's `data`.",
+            ] {
+                app.session.echo(line.to_string());
+            }
+            app.set_status("IMAGEATTACH: no file system here; see the command history");
+            Some(Ok(Value::Null))
         }
         _ => None,
     }
